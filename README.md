@@ -1,5 +1,12 @@
 # 黑客松能力雷达 · 生成器 ⬡
 
+![License: MIT](https://img.shields.io/badge/License-MIT-2a78d6?style=flat-square)
+![Single File](https://img.shields.io/badge/Single%20File-index.html-eb6834?style=flat-square)
+![Zero Dependencies](https://img.shields.io/badge/Dependencies-0-1baf7a?style=flat-square)
+![Vanilla JS](https://img.shields.io/badge/Vanilla-JS%20%2B%20Canvas-eda100?style=flat-square)
+![Works Offline](https://img.shields.io/badge/Works-Offline-4a3aa7?style=flat-square)
+![PRs Welcome](https://img.shields.io/badge/PRs-Welcome-e87ba4?style=flat-square)
+
 > 组队 10 分钟，还在互相问"你会什么"？让每个人先亮出自己的六边形。
 
 **一个零依赖的单文件网页工具，把"自我介绍"变成三张一目了然的图。** 每位队员花 3 分钟答完 20 道题（软件 8 题 + 硬件 6 题 + 软硬结合实战情境 6 题），立即生成可下载的 PNG：
