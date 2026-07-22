@@ -1,0 +1,582 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>黑客松能力雷达 · 生成器</title>
+<style>
+  :root{
+    --page:#f9f9f7; --surface:#fcfcfb; --ink:#0b0b0b; --ink2:#52514e;
+    --muted:#898781; --grid:#e1e0d9; --baseline:#c3c2b7;
+    --blue:#2a78d6; --orange:#eb6834; --border:rgba(11,11,11,.10);
+  }
+  *{box-sizing:border-box; margin:0; padding:0}
+  body{
+    background:var(--page); color:var(--ink);
+    font-family:system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    line-height:1.55; padding:32px 16px 64px;
+  }
+  .wrap{max-width:760px; margin:0 auto}
+  h1{font-size:26px; text-align:center; margin-bottom:6px}
+  .tagline{text-align:center; color:var(--ink2); font-size:14px; margin-bottom:28px}
+  .card{
+    background:var(--surface); border:1px solid var(--border);
+    border-radius:14px; padding:22px 22px 18px; margin-bottom:18px;
+  }
+  .sec-title{font-size:15px; font-weight:700; letter-spacing:.06em; margin-bottom:4px}
+  .sec-title .dot{display:inline-block; width:9px; height:9px; border-radius:3px; margin-right:7px; vertical-align:1px}
+  .sec-sub{color:var(--muted); font-size:12.5px; margin-bottom:14px}
+  .name-row input{
+    width:100%; padding:10px 12px; font-size:15px; border:1px solid var(--baseline);
+    border-radius:9px; background:#fff; color:var(--ink); outline:none;
+  }
+  .name-row input:focus{border-color:var(--blue)}
+  .q{padding:13px 0 3px; border-top:1px dashed var(--grid)}
+  .q:first-of-type{border-top:none}
+  .q-title{font-size:14.5px; font-weight:600; margin-bottom:9px}
+  .q-title .idx{color:var(--muted); font-weight:700; margin-right:6px; font-size:12.5px}
+  .q-title .tag{
+    display:inline-block; font-size:11px; font-weight:600; color:var(--orange);
+    border:1px solid var(--orange); border-radius:5px; padding:0 5px; margin-right:6px; vertical-align:1px;
+  }
+  .q.miss .q-title{color:#d03b3b}
+  .opts{display:flex; flex-wrap:wrap; gap:8px; margin-bottom:10px}
+  .opt{position:relative}
+  .opt input{position:absolute; opacity:0; pointer-events:none}
+  .opt span{
+    display:inline-block; padding:7px 13px; font-size:13.5px; color:var(--ink2);
+    border:1px solid var(--baseline); border-radius:999px; cursor:pointer;
+    background:#fff; transition:all .12s; user-select:none;
+  }
+  .opt span:hover{border-color:var(--ink2)}
+  .opt input:checked + span{background:var(--ink); border-color:var(--ink); color:#fff}
+  .gen-row{text-align:center; margin:26px 0 8px}
+  button.primary{
+    background:var(--ink); color:#fff; border:none; border-radius:999px;
+    padding:13px 34px; font-size:16px; font-weight:600; cursor:pointer;
+  }
+  button.primary:hover{opacity:.85}
+  button.ghost{
+    background:#fff; color:var(--ink); border:1px solid var(--baseline);
+    border-radius:999px; padding:9px 22px; font-size:14px; cursor:pointer; margin:4px 6px;
+  }
+  button.ghost:hover{border-color:var(--ink)}
+  .err{color:#d03b3b; font-size:13px; text-align:center; margin-top:10px; display:none}
+  #results{display:none}
+  .chart-block{text-align:center; margin-bottom:8px}
+  .chart-block canvas{
+    width:100%; max-width:700px; height:auto; border-radius:12px;
+    border:1px solid var(--border); background:var(--page);
+  }
+  .dl-row{text-align:center; margin:12px 0 26px}
+  footer{color:var(--muted); font-size:12px; text-align:center; margin-top:30px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>黑客松能力雷达 · 生成器</h1>
+  <p class="tagline">答完 20 道题（含 6 道软硬结合实战情境题），生成「软件」「硬件」两张六边形雷达图 + 一张选手报告卡，发到队伍群里让队友一眼看懂你</p>
+
+  <div id="form-area">
+    <div class="card name-row">
+      <div class="sec-title">你的名字 / 昵称</div>
+      <div class="sec-sub">会显示在图片标题里</div>
+      <input id="uname" type="text" maxlength="20" placeholder="例如：Vanessa">
+    </div>
+
+    <div class="card">
+      <div class="sec-title"><span class="dot" style="background:var(--blue)"></span>第一部分 · 软件</div>
+      <div class="sec-sub">软件开发 / AI 应用 / 产品意识 / 设计视觉 / 演讲表达 / 团队组织</div>
+      <div id="soft-qs"></div>
+    </div>
+
+    <div class="card">
+      <div class="sec-title"><span class="dot" style="background:var(--orange)"></span>第二部分 · 硬件</div>
+      <div class="sec-sub">嵌入式固件 / 树莓派 / 芯片 FPGA / 电路 PCB / 传感器集成 / 装配调试</div>
+      <div id="hard-qs"></div>
+    </div>
+
+    <div class="card">
+      <div class="sec-title"><span class="dot" style="background:linear-gradient(90deg,var(--blue),var(--orange))"></span>第三部分 · 实战情境</div>
+      <div class="sec-sub">软硬结合项目里真实会发生的场面 · 按你的真实反应选，答案会微调对应维度的分数</div>
+      <div id="scene-qs"></div>
+    </div>
+
+    <div class="gen-row"><button class="primary" onclick="generate()">生成我的雷达图</button></div>
+    <p class="err" id="err">还有题目没答完，已用红色标出，请补答～</p>
+  </div>
+
+  <div id="results">
+    <div class="chart-block"><canvas id="cv-soft"></canvas></div>
+    <div class="dl-row"><button class="ghost" onclick="dl('cv-soft','软件雷达')">下载软件图 PNG</button></div>
+    <div class="chart-block"><canvas id="cv-hard"></canvas></div>
+    <div class="dl-row"><button class="ghost" onclick="dl('cv-hard','硬件雷达')">下载硬件图 PNG</button></div>
+    <div class="chart-block"><canvas id="cv-report"></canvas></div>
+    <div class="dl-row">
+      <button class="ghost" onclick="dl('cv-report','选手报告卡')">下载报告卡 PNG</button>
+      <button class="ghost" onclick="back()">返回修改答案</button>
+    </div>
+  </div>
+
+  <footer>六边形能力雷达 · 队友版 Demo</footer>
+</div>
+
+<script>
+/* ---------------- 题库 ----------------
+   基础题给出各维度底分；情境题（sec:'scene'）通过 add:{维度:加分} 微调。
+   软件维度键：dev ai prod design pitch team
+   硬件维度键：mcu rpi chip pcb sensor hands            */
+const QS = [
+ // ---- 第一部分 · 软件 ----
+ {id:'code', sec:'soft', t:'你的编程 / 开发水平大概在哪个档？', opts:[
+   {l:'职业开发者，能扛完整项目', s:9,   n:'职业选手'},
+   {l:'非职业，但能独立从零做出能跑的 Demo', s:7, n:'独立成型'},
+   {l:'会写脚本 / 能改代码 / 会让 AI 帮忙写', s:4.5, n:'能写脚本'},
+   {l:'基本不写代码', s:2, n:'实现靠队友'}]},
+ {id:'dir', sec:'soft', t:'技术里你相对拿手的方向？（可多选，都不算就不勾）', multi:true, opts:[
+   {l:'前端 / UI 实现'},{l:'后端 / 数据'},{l:'AI / 模型应用'}]},
+ {id:'ai', sec:'soft', t:'你用 AI 工具（ChatGPT / Claude 等）的熟练度？', opts:[
+   {l:'重度玩家：会调 API、搭 Agent 工作流', s:9, n:'会搭 Agent'},
+   {l:'熟练使用者：prompt 写得好，日常重度提效', s:6.5, n:'熟练提效'},
+   {l:'普通用户：主要问答和写东西', s:4.5, n:'日常使用'},
+   {l:'很少用', s:2, n:'接触不多'}]},
+ {id:'prod', sec:'soft', t:'产品思维方面，你更像哪种人？', opts:[
+   {l:'需求发动机：能发现痛点、定义需求、落地方案', s:8.5, n:'需求发动机'},
+   {l:'点子多但需要一起磨成 MVP', s:7, n:'创意型'},
+   {l:'执行型：更擅长把定好的需求做好做精', s:5.5, n:'执行型'}]},
+ {id:'design', sec:'soft', t:'设计 / 视觉能力怎么样？', opts:[
+   {l:'会用 Figma 出完整 UI 设计稿', s:8.5, n:'Figma 出完整 UI'},
+   {l:'有审美，能把界面调得不难看', s:6.5, n:'有审美能调样式'},
+   {l:'靠组件库 / 模板拼', s:4.5, n:'组件库选手'},
+   {l:'设计盲，完全不碰', s:2, n:'设计靠队友'}]},
+ {id:'pitch', sec:'soft', t:'上台 Pitch / 演示 Demo，你的状态是？', opts:[
+   {l:'享受主场，愿意当主讲人', s:9, n:'享受主场'},
+   {l:'能讲，但需要充分准备', s:6.5, n:'能讲需准备'},
+   {l:'尽量不上台，更愿意做幕后支持', s:3.5, n:'幕后型'}]},
+ {id:'team', sec:'soft', t:'团队里你通常扮演什么角色？', opts:[
+   {l:'队长 / 组织者：定计划、分工、盯进度', s:8, n:'队长 / 组织者'},
+   {l:'靠谱执行者：领了任务一定按时交付', s:7, n:'靠谱执行者'},
+   {l:'气氛组 / 机动位：哪里需要去哪里', s:5, n:'机动位'}]},
+ {id:'exp', sec:'soft', t:'黑客松经验？', opts:[
+   {l:'老兵，参加过多次', s:0.5},
+   {l:'参加过一两次', s:0.25},
+   {l:'第一次参加', s:0}]},
+ // ---- 第二部分 · 硬件 ----
+ {id:'mcu', sec:'hard', t:'嵌入式固件开发（STM32 / ESP32 / Arduino 等 MCU）？', opts:[
+   {l:'熟悉 C/C++，能独立写完整固件', s:8.5, n:'能写完整固件'},
+   {l:'能用 Arduino 生态把功能拼出来', s:6, n:'Arduino 生态'},
+   {l:'点过灯闪过 LED，需要教程领路', s:3.5, n:'入门体验过'},
+   {l:'没碰过', s:1.5, n:'空白'}]},
+ {id:'rpi', sec:'hard', t:'树莓派 / 单板电脑（Linux、GPIO、摄像头等）？', opts:[
+   {l:'熟练，做过完整项目', s:8.5, n:'做过完整项目'},
+   {l:'能搭环境跑 Demo（装系统、SSH、跑脚本）', s:6, n:'能搭环境跑 Demo'},
+   {l:'用过一点，不熟', s:3.5, n:'浅尝辄止'},
+   {l:'没碰过', s:1.5, n:'空白'}]},
+ {id:'chip', sec:'hard', t:'芯片层面开发（FPGA / Verilog、IC 设计、寄存器级编程）？', opts:[
+   {l:'系统学过能上手（写过 Verilog / 寄存器级驱动）', s:7, n:'能上手'},
+   {l:'了解原理，碰过一点', s:3, n:'懂原理不熟练'},
+   {l:'基本不会', s:1.5, n:'空白'}]},
+ {id:'pcb', sec:'hard', t:'电路设计（原理图、面包板、PCB 画板）？', opts:[
+   {l:'能画 PCB 打板（嘉立创 / KiCad 等）', s:8.5, n:'能画 PCB 打板'},
+   {l:'能看原理图、搭面包板', s:6, n:'能搭面包板'},
+   {l:'只会照教程插杜邦线', s:2.5, n:'只会插杜邦线'},
+   {l:'完全不懂', s:1, n:'空白'}]},
+ {id:'sensor', sec:'hard', t:'传感器 / 外设集成（I2C、SPI、UART，接模块调数据）？', opts:[
+   {l:'熟练，能协议级排障（查时序 / 地址问题）', s:8.5, n:'协议级排障'},
+   {l:'照文档能接能调通', s:6.5, n:'能接能调通'},
+   {l:'接过但常卡壳', s:4.5, n:'接过但常卡壳'},
+   {l:'没碰过', s:1.5, n:'空白'}]},
+ {id:'hands', sec:'hard', t:'动手装配调试（焊接、万用表 / 示波器、原型搭建）？', opts:[
+   {l:'工具都会用，能用示波器定位硬件问题', s:8, n:'工具全能'},
+   {l:'会焊会量，不精', s:5, n:'会焊会量，不精'},
+   {l:'基本不动烙铁', s:2, n:'动手靠队友'}]},
+ // ---- 第三部分 · 实战情境（软硬结合项目，硬件权重更高）----
+ {id:'sc_debug', sec:'scene', t:'Demo 前 1 小时，传感器数据突然全变 0。你的第一反应？', opts:[
+   {l:'拿万用表 / 逻辑分析仪，从供电到信号链一级级排查', add:{sensor:.7, hands:.5}},
+   {l:'先查代码和串口打印，硬件层面喊队友', add:{mcu:.5}},
+   {l:'立刻换备用模块，或先用模拟数据把 Demo 保住', add:{prod:.5}},
+   {l:'有点慌，需要队友主导', add:{}}]},
+ {id:'sc_doc', sec:'scene', t:'新到的模块引脚和文档对不上、资料残缺。你会？', opts:[
+   {l:'啃数据手册、对照原理图自己推', add:{pcb:.6, sensor:.3}},
+   {l:'全网搜论坛 / GitHub 找别人的踩坑帖', add:{sensor:.4}},
+   {l:'丢给 AI 分析引脚定义，再逐个试错', add:{ai:.4}},
+   {l:'果断换一个资料全的模块', add:{prod:.3}}]},
+ {id:'sc_bridge', sec:'scene', t:'软硬联调对不上，两边都觉得是对方的锅。你通常？', opts:[
+   {l:'两边代码都能看懂，主动当「翻译」定位问题在哪层', add:{mcu:.5, dev:.4}},
+   {l:'把我这边的日志 / 波形整理好，给对方对照', add:{hands:.3, team:.2}},
+   {l:'把大家拉到一起对协议、对时序', add:{team:.5}}]},
+ {id:'sc_cut', sec:'scene', t:'只剩 4 小时，硬件功能才做完一半。你倾向？', opts:[
+   {l:'砍功能，保住「传感器 → 数据 → 界面」最小闭环', add:{prod:.6}},
+   {l:'硬冲，全部功能做完', add:{hands:.3}},
+   {l:'预录视频 / 模拟数据兜底，先把演示效果做足', add:{pitch:.5}}]},
+ {id:'sc_parts', sec:'scene', t:'现场缺器件缺工具（想用的传感器被领完了）。你会？', opts:[
+   {l:'翻材料桌，用现有器件改电路重新搭', add:{pcb:.6, hands:.3}},
+   {l:'去别的队 / 主办方借，顺便社交拉资源', add:{team:.4}},
+   {l:'改产品方案，绕开缺的器件', add:{prod:.5}}]},
+ {id:'sc_judge', sec:'scene', t:'评委追问硬件细节：选型理由、功耗、通信时序。你？', opts:[
+   {l:'能下到芯片 / 寄存器层面讲清原理', add:{chip:.6}},
+   {l:'能讲清应用层的选型和取舍', add:{pitch:.4}},
+   {l:'微笑着把话筒递给硬件队友', add:{}}]}
+];
+
+/* ---------------- 渲染题目 ---------------- */
+function renderQs(){
+  const boxes = {soft:document.getElementById('soft-qs'),
+                 hard:document.getElementById('hard-qs'),
+                 scene:document.getElementById('scene-qs')};
+  let idx = 0;
+  QS.forEach(q=>{
+    idx++;
+    const div = document.createElement('div');
+    div.className = 'q'; div.id = 'q-'+q.id;
+    const type = q.multi ? 'checkbox' : 'radio';
+    const tag = q.sec==='scene' ? '<span class="tag">情境</span>' : '';
+    div.innerHTML = '<div class="q-title"><span class="idx">Q'+idx+'</span>'+tag+q.t+'</div>'+
+      '<div class="opts">'+ q.opts.map((o,i)=>
+        '<label class="opt"><input type="'+type+'" name="'+q.id+'" value="'+i+'"><span>'+o.l+'</span></label>'
+      ).join('') +'</div>';
+    boxes[q.sec].appendChild(div);
+  });
+}
+renderQs();
+
+/* ---------------- 评分 ---------------- */
+function getAns(){
+  const ans = {}; let missing = [];
+  QS.forEach(q=>{
+    const els = [...document.getElementsByName(q.id)].filter(e=>e.checked);
+    document.getElementById('q-'+q.id).classList.remove('miss');
+    if(q.multi){ ans[q.id] = els.map(e=>+e.value); }
+    else if(els.length){ ans[q.id] = +els[0].value; }
+    else missing.push(q.id);
+  });
+  return {ans, missing};
+}
+const cap = v => Math.min(10, Math.round(v*10)/10);
+const fmt = v => v%1 ? v.toFixed(1) : String(v);
+
+function score(ans){
+  const pick = (id)=>QS.find(q=>q.id===id).opts[ans[id]];
+  const dirs = ans.dir || [];
+  const v = {
+    dev:  pick('code').s + (dirs.length>=2?0.5:0),
+    ai:   pick('ai').s + (dirs.includes(2)?0.5:0),
+    prod: pick('prod').s,
+    design: pick('design').s,
+    pitch:  pick('pitch').s,
+    team:   pick('team').s + pick('exp').s,
+    mcu: pick('mcu').s, rpi: pick('rpi').s, chip: pick('chip').s,
+    pcb: pick('pcb').s, sensor: pick('sensor').s, hands: pick('hands').s
+  };
+  QS.filter(q=>q.sec==='scene').forEach(q=>{
+    const add = q.opts[ans[q.id]].add || {};
+    for(const k in add) v[k] += add[k];
+  });
+  const soft = {
+    keys:['dev','ai','prod','design','pitch','team'],
+    labels:['软件开发','AI 应用','产品意识','设计 / 视觉','演讲表达','团队组织'],
+    scores:['dev','ai','prod','design','pitch','team'].map(k=>cap(v[k])),
+    notes:[pick('code').n, pick('ai').n, pick('prod').n, pick('design').n, pick('pitch').n, pick('team').n],
+    roles:['全栈实现','AI 工程','产品定义','UI/UX 设计','Pitch 主讲','队伍组织'],
+    color:'#2a78d6', kind:'软件'
+  };
+  const hard = {
+    keys:['mcu','rpi','chip','pcb','sensor','hands'],
+    labels:['嵌入式固件','树莓派 / 单板机','芯片 / FPGA','电路 / PCB','传感器集成','装配调试'],
+    scores:['mcu','rpi','chip','pcb','sensor','hands'].map(k=>cap(v[k])),
+    notes:['mcu','rpi','chip','pcb','sensor','hands'].map(id=>pick(id).n),
+    roles:['固件主力','树莓派原型','芯片 / FPGA','电路 / PCB 设计','传感器集成','装配调试'],
+    color:'#eb6834', kind:'硬件'
+  };
+  return {soft, hard};
+}
+
+function meta(d){
+  const pairs = d.labels.map((l,i)=>({l, s:d.scores[i], r:d.roles[i]})).sort((a,b)=>b.s-a.s);
+  const good = pairs.filter(p=>p.s>=6).slice(0,4);
+  const roles = (good.length?good:pairs.slice(0,2)).map(p=>p.r).join(' · ');
+  const avg = Math.round(d.scores.reduce((a,b)=>a+b,0)/d.scores.length*10)/10;
+  const low = pairs[pairs.length-1];
+  const footer = '综合 '+avg+' / 10 · 强项：'+pairs[0].l+'，找队友补位：'+low.l;
+  return {subtitle:'适合位置：'+roles, footer};
+}
+
+/* ---------------- 选手报告内容 ---------------- */
+function buildReport(d){
+  const dims = [];
+  ['soft','hard'].forEach(part=>{
+    const p = d[part];
+    p.labels.forEach((l,i)=>dims.push({
+      key:p.keys[i], l, s:p.scores[i], n:p.notes[i], r:p.roles[i], color:p.color, part
+    }));
+  });
+  const byKey = k => dims.find(x=>x.key===k);
+  const desc = [...dims].sort((a,b)=>b.s-a.s);
+  const avg = arr => Math.round(arr.reduce((a,b)=>a+b.s,0)/arr.length*10)/10;
+  const sAvg = avg(dims.filter(x=>x.part==='soft'));
+  const hAvg = avg(dims.filter(x=>x.part==='hard'));
+
+  let highlights = desc.filter(x=>x.s>=7.5).slice(0,4);
+  if(!highlights.length) highlights = desc.slice(0,2);
+  let suitable = desc.filter(x=>x.s>=6.5).slice(0,4);
+  if(!suitable.length) suitable = desc.slice(0,2);
+  let weak = [...dims].sort((a,b)=>a.s-b.s).filter(x=>x.s<=5.5).slice(0,3);
+  if(weak.length<2) weak = [...dims].sort((a,b)=>a.s-b.s).slice(0,2);
+
+  const sugg = [];
+  if(sAvg - hAvg >= 1.5){
+    const topHard = desc.find(x=>x.part==='hard');
+    sugg.push('整体「软强硬弱」：建议主扛应用层、界面和演示；硬件侧优先只认领最顺手的「'+topHard.l+'」，其余硬件工作和队友分担。');
+  }else if(hAvg - sAvg >= 1.5){
+    const topSoft = desc.find(x=>x.part==='soft');
+    sugg.push('整体「硬强软弱」：建议扎在硬件侧当主力，界面和演示交给队友；软件侧可以兼顾「'+topSoft.l+'」。');
+  }else{
+    sugg.push('软硬两侧比较均衡，适合当「桥梁位」：主动认领软硬联调、接口和协议定义——这是软硬结合项目里最容易缺人的位置。');
+  }
+  if(byKey('pitch').s>=7.5) sugg.push('演讲表达是亮点，建议担任队伍主讲：开场故事、Demo 演示、评委答辩由你收尾。');
+  else if(byKey('pitch').s<=4) sugg.push('不爱上台没关系：提前把 Demo 脚本、串词和兜底录屏准备好，让主讲队友更稳。');
+  if(byKey('team').s>=7.5) sugg.push('有组织者属性：开赛第一小时就把分工、里程碑和「软硬联调时间点」定下来，能少熬两小时夜。');
+  if(byKey('mcu').s>=6.5 && byKey('pcb').s<=4.5) sugg.push('硬件实现策略：固件能力强但电路是短板——尽量选成品模块 + 杜邦线 / 排针方案，避开现场焊接和画板。');
+  if(byKey('ai').s>=6.5) sugg.push('AI 工具用得熟：把样板代码、文档、报错分析交给 AI 打下手，人肉时间留给联调和打磨 Demo。');
+  // 补位建议固定放第二条，保证不被截断
+  sugg.splice(1, 0, '组队 / 分工时，优先找能补「'+weak.map(w=>w.l).join('、')+'」的队友，比赛 48 小时别硬啃短板。');
+
+  return {dims, highlights, suitable, weak, sugg:sugg.slice(0,5), sAvg, hAvg};
+}
+
+/* ---------------- Canvas 公共 ---------------- */
+const C = {page:'#f9f9f7', surface:'#fcfcfb', ink:'#0b0b0b', ink2:'#52514e',
+           muted:'#898781', grid:'#e1e0d9', baseline:'#c3c2b7'};
+const FONT = 'system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif';
+
+function wrapText(x, text, maxW){
+  const lines = []; let cur = '';
+  for(const ch of text){
+    if(x.measureText(cur+ch).width > maxW){ lines.push(cur); cur = ch; }
+    else cur += ch;
+  }
+  if(cur) lines.push(cur);
+  return lines;
+}
+function rrect(x, X, Y, W, H, R){
+  x.beginPath();
+  x.moveTo(X+R,Y); x.arcTo(X+W,Y,X+W,Y+H,R); x.arcTo(X+W,Y+H,X,Y+H,R);
+  x.arcTo(X,Y+H,X,Y,R); x.arcTo(X,Y,X+W,Y,R); x.closePath();
+}
+
+/* ---------------- 雷达图 ---------------- */
+function drawRadar(cvId, d, name){
+  const W=980, H=1000, SC=2;
+  const cv = document.getElementById(cvId);
+  cv.width=W*SC; cv.height=H*SC;
+  const x = cv.getContext('2d');
+  x.setTransform(SC,0,0,SC,0,0);
+  x.fillStyle=C.page; x.fillRect(0,0,W,H);
+
+  const m = meta(d);
+  x.textAlign='center';
+  x.fillStyle=C.ink; x.font='700 30px '+FONT; x.textBaseline='alphabetic';
+  x.fillText((name||'我')+' · '+d.kind+'能力雷达', W/2, 62);
+  x.fillStyle=C.ink2; x.font='400 17px '+FONT;
+  x.fillText(m.subtitle, W/2, 96);
+
+  const cx=W/2, cy=560, U=27, N=6;
+  const ang = i => Math.PI/2 - 2*Math.PI*i/N;
+  const px = (r,a)=>[cx + r*U*Math.cos(a), cy - r*U*Math.sin(a)];
+
+  [2,4,6,8,10].forEach(r=>{
+    x.beginPath();
+    for(let i=0;i<=N;i++){ const [X,Y]=px(r,ang(i%N)); i?x.lineTo(X,Y):x.moveTo(X,Y); }
+    x.strokeStyle = r===10 ? C.baseline : C.grid;
+    x.lineWidth = r===10 ? 1.6 : 1;
+    x.stroke();
+    if(r<10){
+      x.fillStyle=C.muted; x.font='400 12px '+FONT;
+      x.textAlign='left'; x.textBaseline='top';
+      x.fillText(r, cx+0.55*U, cy - (r-0.15)*U);
+    }
+  });
+  for(let i=0;i<N;i++){
+    const [X,Y]=px(10,ang(i));
+    x.beginPath(); x.moveTo(cx,cy); x.lineTo(X,Y);
+    x.strokeStyle=C.grid; x.lineWidth=1; x.stroke();
+  }
+  const pts = d.scores.map((s,i)=>px(s,ang(i)));
+  x.beginPath();
+  pts.forEach(([X,Y],i)=> i?x.lineTo(X,Y):x.moveTo(X,Y));
+  x.closePath();
+  x.globalAlpha=.16; x.fillStyle=d.color; x.fill(); x.globalAlpha=1;
+  x.strokeStyle=d.color; x.lineWidth=3.2; x.lineJoin='round'; x.stroke();
+  pts.forEach(([X,Y])=>{
+    x.beginPath(); x.arc(X,Y,6.5,0,7);
+    x.fillStyle=d.color; x.fill();
+    x.strokeStyle=C.surface; x.lineWidth=3; x.stroke();
+  });
+  for(let i=0;i<N;i++){
+    const a=ang(i), ca=Math.cos(a), sa=Math.sin(a);
+    const [LX0,LY0]=px(11.15,a);
+    const ha = Math.abs(ca)<0.35 ? 'center' : (ca>0?'left':'right');
+    const va = Math.abs(sa)<0.35 ? 'middle' : (sa>0?'bottom':'top');
+    const off1 = va==='bottom' ? 0.55 : va==='middle' ? -0.10 : -0.35;
+    const dy = (va!=='top' ? -1.15 : -1.35) + (va==='bottom' ? 0.55 : 0);
+    x.textAlign=ha==='middle'?'center':ha; x.textBaseline=va;
+    x.fillStyle=C.ink; x.font='700 20px '+FONT;
+    x.fillText(d.labels[i], LX0, LY0 - off1*U);
+    x.fillStyle=C.ink2; x.font='400 14px '+FONT;
+    x.fillText(fmt(d.scores[i])+' / 10 · '+d.notes[i], LX0, LY0 - dy*U);
+  }
+  x.textAlign='center'; x.textBaseline='alphabetic';
+  x.fillStyle=C.muted; x.font='400 15px '+FONT;
+  x.fillText(meta(d).footer, W/2, H-36);
+}
+
+/* ---------------- 选手报告卡 ---------------- */
+function drawReport(cvId, d, name){
+  const W=980, SC=2, MX=64;
+  const rp = buildReport(d);
+  const cv = document.getElementById(cvId);
+  // 先用临时高度建 context 测量文字，最后按内容高度重建
+  const measure = document.createElement('canvas').getContext('2d');
+
+  // 预计算建议的折行
+  measure.font = '400 16px '+FONT;
+  const suggLines = rp.sugg.map(t=>wrapText(measure, t, W-MX*2-26));
+  const suggH = suggLines.reduce((a,ls)=>a+ls.length*26+12, 0);
+
+  const barsTop0 = 0; // 占位，下面顺序算
+  let y = 0;
+  const yTitle = 62, ySub = 98;
+  const yHi = 160;                      // 亮点技能 heading baseline
+  // chips 行数预算
+  measure.font = '600 15px '+FONT;
+  let cx0 = MX, hiRows = 1;
+  rp.highlights.forEach(h=>{
+    const t = h.l+' '+fmt(h.s)+' · '+h.n;
+    const w = measure.measureText(t).width + 30;
+    if(cx0 + w > W-MX){ hiRows++; cx0 = MX; }
+    cx0 += w + 10;
+  });
+  const chipsH = hiRows*44;
+  const ySuit = yHi + 16 + chipsH + 34;     // 适合方向 line
+  const yWeak = ySuit + 34;                 // 薄弱方向 line
+  const yBars = yWeak + 58;                 // 打分 heading
+  const barsH = 6*38 + 14;
+  const ySugg = yBars + 16 + barsH + 40;    // 建议 heading
+  const H = Math.ceil(ySugg + 20 + suggH + 64);
+
+  cv.width=W*SC; cv.height=H*SC;
+  const x = cv.getContext('2d');
+  x.setTransform(SC,0,0,SC,0,0);
+  x.fillStyle=C.page; x.fillRect(0,0,W,H);
+  x.textBaseline='alphabetic';
+
+  // 标题
+  x.textAlign='center';
+  x.fillStyle=C.ink; x.font='700 30px '+FONT;
+  x.fillText((name||'我')+' · 黑客松选手报告', W/2, yTitle);
+  x.fillStyle=C.ink2; x.font='400 17px '+FONT;
+  x.fillText('软件综合 '+fmt(rp.sAvg)+' / 10　·　硬件综合 '+fmt(rp.hAvg)+' / 10', W/2, ySub);
+
+  const heading = (t, yy)=>{
+    x.textAlign='left';
+    x.fillStyle=C.ink; x.font='700 19px '+FONT;
+    x.fillText(t, MX, yy);
+    x.strokeStyle=C.grid; x.lineWidth=1;
+    x.beginPath(); x.moveTo(MX + x.measureText(t).width + 14, yy-6);
+    x.lineTo(W-MX, yy-6); x.stroke();
+  };
+
+  // 亮点技能 chips
+  heading('亮点技能', yHi);
+  x.font='600 15px '+FONT;
+  let chipX = MX, chipY = yHi + 16;
+  rp.highlights.forEach(h=>{
+    const t = h.l+' '+fmt(h.s)+' · '+h.n;
+    const w = x.measureText(t).width + 30;
+    if(chipX + w > W-MX){ chipX = MX; chipY += 44; }
+    rrect(x, chipX, chipY, w, 34, 17);
+    x.fillStyle=h.color; x.globalAlpha=.13; x.fill(); x.globalAlpha=1;
+    x.strokeStyle=h.color; x.lineWidth=1.4; x.stroke();
+    x.fillStyle=C.ink; x.textBaseline='middle';
+    x.fillText(t, chipX+15, chipY+18);
+    x.textBaseline='alphabetic';
+    chipX += w + 10;
+  });
+
+  // 适合 / 薄弱方向
+  x.font='400 16px '+FONT;
+  x.fillStyle=C.ink;
+  x.font='700 16px '+FONT; x.fillText('适合方向', MX, ySuit);
+  x.font='400 16px '+FONT; x.fillStyle=C.ink2;
+  x.fillText(rp.suitable.map(p=>p.r+'（'+fmt(p.s)+'）').join(' · '), MX+96, ySuit);
+  x.fillStyle=C.ink; x.font='700 16px '+FONT; x.fillText('薄弱方向', MX, yWeak);
+  x.font='400 16px '+FONT; x.fillStyle=C.ink2;
+  x.fillText(rp.weak.map(p=>p.l+'（'+fmt(p.s)+'）').join(' · ')+'　— 建议由队友补位', MX+96, yWeak);
+
+  // 全维度打分
+  heading('全维度打分（1 – 10）', yBars);
+  const colX = [MX, W/2 + 24];
+  const soft6 = rp.dims.filter(p=>p.part==='soft');
+  const hard6 = rp.dims.filter(p=>p.part==='hard');
+  [soft6, hard6].forEach((col,ci)=>{
+    col.forEach((p,i)=>{
+      const ry = yBars + 34 + i*38;
+      const bx = colX[ci]+118, bw = W/2 - MX - 118 - 60;
+      x.textAlign='left'; x.fillStyle=C.ink; x.font='600 14px '+FONT;
+      x.fillText(p.l, colX[ci], ry+5);
+      rrect(x, bx, ry-4, bw, 10, 4); x.fillStyle=C.grid; x.fill();
+      rrect(x, bx, ry-4, Math.max(10, bw*p.s/10), 10, 4); x.fillStyle=p.color; x.fill();
+      x.fillStyle=C.ink2; x.font='400 14px '+FONT;
+      x.fillText(fmt(p.s), bx+bw+12, ry+5);
+    });
+  });
+
+  // 给 TA 的建议
+  heading('给 '+(name||'TA')+' 的建议', ySugg);
+  x.font='400 16px '+FONT;
+  let sy = ySugg + 34;
+  suggLines.forEach(ls=>{
+    x.fillStyle=C.ink; x.fillText('·', MX+4, sy);
+    x.fillStyle=C.ink2;
+    ls.forEach(line=>{ x.fillText(line, MX+26, sy); sy += 26; });
+    sy += 12;
+  });
+
+  x.textAlign='center'; x.fillStyle=C.muted; x.font='400 14px '+FONT;
+  x.fillText('六边形能力雷达 · 选手报告卡', W/2, H-28);
+}
+
+/* ---------------- 流程 ---------------- */
+let LAST=null;
+function generate(){
+  const {ans, missing} = getAns();
+  const err = document.getElementById('err');
+  if(missing.length){
+    missing.forEach(id=>document.getElementById('q-'+id).classList.add('miss'));
+    err.style.display='block';
+    document.getElementById('q-'+missing[0]).scrollIntoView({behavior:'smooth', block:'center'});
+    return;
+  }
+  err.style.display='none';
+  const name = document.getElementById('uname').value.trim() || '我';
+  LAST = {d:score(ans), name};
+  drawRadar('cv-soft', LAST.d.soft, name);
+  drawRadar('cv-hard', LAST.d.hard, name);
+  drawReport('cv-report', LAST.d, name);
+  document.getElementById('form-area').style.display='none';
+  document.getElementById('results').style.display='block';
+  window.scrollTo({top:0, behavior:'smooth'});
+}
+function back(){
+  document.getElementById('results').style.display='none';
+  document.getElementById('form-area').style.display='block';
+}
+function dl(cvId, kind){
+  const a=document.createElement('a');
+  a.download=(LAST?LAST.name:'我')+'_'+kind+'.png';
+  a.href=document.getElementById(cvId).toDataURL('image/png');
+  a.click();
+}
+</script>
+</body>
+</html>
